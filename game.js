@@ -329,6 +329,17 @@
     });
   }
 
+  const PEER_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" }
+      ]
+    }
+  };
+
   function hostOnlineRoom() {
     if (typeof Peer === "undefined") {
       setOnlineStatus("PeerJS failed to load. Check internet connection.");
@@ -340,7 +351,7 @@
     const peerId = `twindrive-race-${code}`;
     setOnlineStatus("Creating room...");
 
-    peer = new Peer(peerId);
+    peer = new Peer(peerId, PEER_CONFIG);
     peer.on("open", () => {
       hostRoomCodeEl.textContent = code;
       hostInfo.classList.remove("hidden");
@@ -367,10 +378,10 @@
     cleanupPeer();
     setOnlineStatus(`Connecting to room ${code}...`);
 
-    peer = new Peer();
+    peer = new Peer(PEER_CONFIG);
     peer.on("open", () => {
       const targetId = `twindrive-race-${code}`;
-      const outgoing = peer.connect(targetId, { reliable: false });
+      const outgoing = peer.connect(targetId, { reliable: true });
       setupConnection(outgoing, "guest");
     });
     peer.on("error", (err) => {
@@ -415,31 +426,14 @@
   }
 
   function triggerJump(playerIdx) {
-    if (state === "ready" && !onlineRole) {
-      startCountdown();
-      return;
-    }
-    if (state === "countdown") {
-      const step = Math.ceil(countdownTimer);
-      if (step !== lastCountdownStep && step >= 1 && step <= 3) {
-        lastCountdownStep = step;
-        SoundFX.countdown(false);
-      }
-      countdownTimer -= dt;
-      if (countdownTimer <= 0) {
-        countdownTimer = 0;
-        state = "playing";
-        goBannerTimer = 0.65;
-        SoundFX.countdown(true);
-        updatePlayButton();
+    if (state === "ready") {
+      if (onlineRole) {
+        markOnlineReady();
+      } else {
+        startCountdown();
       }
       return;
     }
-
-    if (goBannerTimer > 0) {
-      goBannerTimer = Math.max(0, goBannerTimer - dt);
-    }
-
     if (state !== "playing") return;
 
     const tr = tracks[playerIdx];
@@ -1463,7 +1457,13 @@
     }
   });
 
-  btnPlay.addEventListener("click", togglePlayPause);
+  btnPlay.addEventListener("click", () => {
+    if (onlineRole && state === "ready") {
+      markOnlineReady();
+    } else {
+      togglePlayPause();
+    }
+  });
 
   btnWinReplay.addEventListener("click", () => {
     if (onlineRole === "host" && conn && conn.open) {
