@@ -546,3 +546,19 @@ body {
     font-size: 22px;
   }
 }
+
+/* Force horizontal (landscape) gameplay when opened in portrait on mobile */
+@media (pointer: coarse) and (orientation: portrait) {
+  #game-wrapper {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    width: 100dvh;
+    height: 100dvw;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    transform: translate(-50%, -50%) rotate(90deg);
+    transform-origin: center center;
+  }
+}

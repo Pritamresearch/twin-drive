@@ -1391,11 +1391,17 @@
 
   canvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
+    if (isTouchDevice && screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock("landscape").catch(() => {});
+    }
     if (onlineRole) {
       triggerJump(onlineRole === "host" ? 0 : 1);
     } else {
       const rect = canvas.getBoundingClientRect();
-      const relY = (e.clientY - rect.top) / rect.height;
+      const isRotated = window.matchMedia("(pointer: coarse) and (orientation: portrait)").matches;
+      const relY = isRotated
+        ? 1 - (e.clientX - rect.left) / rect.width
+        : (e.clientY - rect.top) / rect.height;
       triggerJump(relY < 0.5 ? 0 : 1);
     }
   });
