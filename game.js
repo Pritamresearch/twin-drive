@@ -45,6 +45,16 @@
   const winStats = document.getElementById("win-stats");
   const btnWinReplay = document.getElementById("btn-win-replay");
 
+  const touchControls = document.getElementById("touch-controls");
+  const touchBrake = document.getElementById("touch-brake");
+  const touchSprint = document.getElementById("touch-sprint");
+  const touchJump = document.getElementById("touch-jump");
+
+  const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+  if (isTouchDevice) {
+    touchControls.classList.remove("hidden");
+  }
+
   // Sound Synthesizer (Web Audio API)
   const SoundFX = {
     ctx: null,
@@ -251,6 +261,10 @@
         if (winnerIndex === -1) {
           finishRace(data.winnerIdx, true);
         }
+      } else if (data.type === "rematch" && role === "host") {
+        const seed = Math.floor(Math.random() * 1e9);
+        conn.send({ type: "start", seed });
+        initRace(seed, true);
       }
     });
 
@@ -1275,10 +1289,65 @@
       const seed = Math.floor(Math.random() * 1e9);
       conn.send({ type: "start", seed });
       initRace(seed, true);
+    } else if (onlineRole === "guest" && conn && conn.open) {
+      conn.send({ type: "rematch" });
+      btnWinReplay.textContent = "Requested...";
+      setTimeout(() => (btnWinReplay.textContent = "Race Again ↺"), 1500);
     } else if (!onlineRole) {
       initRace();
     }
   });
+
+  // Mobile Touch Controls
+  function bindHoldButton(el, onDown, onUp) {
+    el.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.add("active");
+      onDown();
+    });
+    const release = (e) => {
+      e.preventDefault();
+      el.classList.remove("active");
+      onUp();
+    };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("pointerleave", release);
+  }
+
+  bindHoldButton(
+    touchBrake,
+    () => {
+      if (onlineRole === "guest") inputs.p2Left = true;
+      else inputs.p1Left = true;
+    },
+    () => {
+      inputs.p1Left = false;
+      inputs.p2Left = false;
+    }
+  );
+
+  bindHoldButton(
+    touchSprint,
+    () => {
+      if (onlineRole === "guest") inputs.p2Right = true;
+      else inputs.p1Right = true;
+    },
+    () => {
+      inputs.p1Right = false;
+      inputs.p2Right = false;
+    }
+  );
+
+  touchJump.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    touchJump.classList.add("active");
+    triggerJump(onlineRole === "guest" ? 1 : 0);
+  });
+  touchJump.addEventListener("pointerup", () => touchJump.classList.remove("active"));
+  touchJump.addEventListener("pointercancel", () => touchJump.classList.remove("active"));
 
   btnSound.addEventListener("click", () => {
     SoundFX.muted = !SoundFX.muted;
@@ -1308,10 +1377,16 @@
   });
   btnCopyLink.addEventListener("click", () => {
     const url = `${window.location.origin}${window.location.pathname}?room=${currentRoomCode}`;
-    navigator.clipboard?.writeText(url).then(() => {
-      btnCopyLink.textContent = "Copied! ✓";
-      setTimeout(() => (btnCopyLink.textContent = "Copy Invite Link 🔗"), 1800);
-    });
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        btnCopyLink.textContent = "Copied! ✓";
+        setTimeout(() => (btnCopyLink.textContent = "Copy Invite Link 🔗"), 1800);
+      }).catch(() => {
+        window.prompt("Copy this invite link:", url);
+      });
+    } else {
+      window.prompt("Copy this invite link:", url);
+    }
   });
 
   // Auto-open/join if ?room=XXXX is in the URL
