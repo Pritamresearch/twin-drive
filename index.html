@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Twin Drive — 2-Player Online &amp; Local Race</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+    <!-- Top HUD -->
+    <div id="hud">
+      <div class="hud-group">
+        <button id="btn-restart" class="wood-btn" title="Restart Race (R)" aria-label="Restart">
+          <svg viewBox="0 0 24 24"><path d="M12 5V2L7 6.5L12 11V8c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>
+        </button>
+        <button id="btn-play" class="wood-btn" title="Start / Pause (Enter)" aria-label="Play or Pause">
+          <svg id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="icon-pause" class="hidden" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+      </div>
+
+      <!-- Center Race Progress Bar -->
+      <div id="hud-center">
+        <div id="race-timer">00:00</div>
+        <div id="progress-track">
+          <div id="progress-fill-p1" class="prog-marker p1" title="Player 1 (Truck)"></div>
+          <div id="progress-fill-p2" class="prog-marker p2" title="Player 2 (Car)"></div>
+          <span id="finish-icon">🏁</span>
+        </div>
+        <button id="btn-mode" class="mode-pill" title="Toggle 2P Local / 1P vs Bot">2P Local</button>
+        <button id="btn-online" class="mode-pill online-btn" title="Play Online with a Friend">🌐 Online</button>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-sound" class="wood-btn" title="Toggle Sound (M)" aria-label="Toggle Sound">
+          <svg id="icon-sound-on" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Player Tags -->
+    <div id="p1-tag" class="player-tag p1">P1 Truck: <kbd>W</kbd> Jump &nbsp;<kbd>A</kbd><kbd>D</kbd> Speed</div>
+    <div id="p2-tag" class="player-tag p2">P2 Car: <kbd>↑</kbd> Jump &nbsp;<kbd>←</kbd><kbd>→</kbd> Speed</div>
+
+    <!-- Online Connection Modal -->
+    <div id="overlay-online" class="modal hidden">
+      <div class="modal-card wide">
+        <div class="modal-header">
+          <h2>🌐 Online 2-Player Race</h2>
+          <button id="btn-close-online" class="close-x" aria-label="Close">✕</button>
+        </div>
+
+        <div class="online-grid">
+          <div class="online-box">
+            <h3>Host a Race (P1)</h3>
+            <p class="small-desc">Create a room and share the code or link with your friend.</p>
+            <button id="btn-host-room" class="pill-btn primary">Create Room</button>
+            <div id="host-info" class="room-info hidden">
+              <div class="room-code-label">Room Code:</div>
+              <div id="host-room-code" class="room-code">----</div>
+              <button id="btn-copy-link" class="pill-btn secondary small">Copy Invite Link 🔗</button>
+            </div>
+          </div>
+
+          <div class="online-box">
+            <h3>Join a Race (P2)</h3>
+            <p class="small-desc">Enter your friend's 4-digit room code to connect.</p>
+            <input id="input-room-code" type="text" maxlength="6" placeholder="e.g. 4821" autocomplete="off" />
+            <button id="btn-join-room" class="pill-btn primary">Join Room</button>
+          </div>
+        </div>
+
+        <div id="online-status" class="online-status">Choose Host or Join to connect via WebRTC.</div>
+        <div id="online-disconnect-row" class="hidden" style="margin-top: 12px;">
+          <button id="btn-disconnect" class="pill-btn secondary small">Disconnect &amp; Return to Local</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Winner Modal -->
+    <div id="overlay-win" class="modal hidden">
+      <div class="modal-card">
+        <div id="win-trophy">🏆</div>
+        <h2 id="win-title">Player 1 Wins!</h2>
+        <p id="win-subtitle">Finished the 2-minute race first!</p>
+        <div id="win-stats" class="stats-box"></div>
+        <div class="modal-actions">
+          <button id="btn-win-replay" class="pill-btn primary">Race Again ↺</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
