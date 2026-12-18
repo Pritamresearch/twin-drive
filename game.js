@@ -55,6 +55,10 @@
     touchControls.classList.remove("hidden");
   }
 
+  // Player 2 Car Avatar
+  const p2AvatarImg = new Image();
+  p2AvatarImg.src = "p2-avatar.png";
+
   // Sound Synthesizer (Web Audio API)
   const SoundFX = {
     ctx: null,
@@ -1168,6 +1172,43 @@
 
       drawWheel(-23, -10, 12.5, v.wheelAngle);
       drawWheel(23, -10, 12.5, v.wheelAngle);
+
+      // Draw circular avatar badge above Player 2 car
+      if (p2AvatarImg.complete && p2AvatarImg.naturalWidth > 0) {
+        const badgeY = -78;
+        const r = 20;
+
+        // Pointer triangle
+        ctx.fillStyle = "#eb4d2b";
+        ctx.beginPath();
+        ctx.moveTo(-6, badgeY + r - 2);
+        ctx.lineTo(6, badgeY + r - 2);
+        ctx.lineTo(0, badgeY + r + 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // Outer ring
+        ctx.fillStyle = "#fff";
+        ctx.strokeStyle = "#eb4d2b";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, badgeY, r + 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Clipped circular face (center-cropped)
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, badgeY, r, 0, Math.PI * 2);
+        ctx.clip();
+        const iw = p2AvatarImg.naturalWidth;
+        const ih = p2AvatarImg.naturalHeight;
+        const side = Math.min(iw, ih);
+        const sx = (iw - side) / 2;
+        const sy = Math.max(0, (ih - side) * 0.25);
+        ctx.drawImage(p2AvatarImg, sx, sy, side, side, -r, badgeY - r, r * 2, r * 2);
+        ctx.restore();
+      }
     }
 
     ctx.restore();
