@@ -154,6 +154,20 @@
   }
 
   function updatePlayerTags() {
+    if (isTouchDevice) {
+      if (onlineRole === "host") {
+        p1Tag.innerHTML = `🟣 P1 Truck (YOU)`;
+        p2Tag.innerHTML = `🔴 P2 Car (Opponent)`;
+      } else if (onlineRole === "guest") {
+        p1Tag.innerHTML = `🟣 P1 Truck (Opponent)`;
+        p2Tag.innerHTML = `🔴 P2 Car (YOU)`;
+      } else {
+        p1Tag.innerHTML = `🟣 P1 Truck (Tap Top)`;
+        p2Tag.innerHTML = botEnabled ? `🔴 P2 Car (AI Bot)` : `🔴 P2 Car (Tap Bottom)`;
+      }
+      return;
+    }
+
     if (onlineRole === "host") {
       p1Tag.innerHTML = `P1 Truck (YOU): <kbd>W</kbd>/<kbd>Space</kbd>/<kbd>↑</kbd> Jump &nbsp;<kbd>A</kbd><kbd>D</kbd> Speed`;
       p2Tag.innerHTML = `P2 Car: <strong>Online Opponent</strong>`;
