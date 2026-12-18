@@ -144,6 +144,7 @@
   let remoteTarget = null;
   let localReady = false;
   let remoteReady = false;
+  let waitingForOpponent = false;
 
   const inputs = {
     p1Left: false,
@@ -188,6 +189,15 @@
   }
 
   function updateCenterPlayUI() {
+    if (waitingForOpponent && !onlineRole) {
+      centerPlayWrap.classList.remove("hidden");
+      btnCenterPlay.textContent = "⏳ WAITING FOR OPPONENT TO JOIN...";
+      btnCenterPlay.classList.add("waiting");
+      centerReadyStatus.classList.remove("hidden");
+      centerReadyStatus.textContent = `Room Code: ${currentRoomCode}`;
+      return;
+    }
+
     if (state === "ready") {
       centerPlayWrap.classList.remove("hidden");
       if (onlineRole) {
@@ -297,16 +307,19 @@
     }
     onlineRole = null;
     remoteTarget = null;
+    waitingForOpponent = false;
     btnOnline.classList.remove("connected");
     btnOnline.textContent = "🌐 Online";
     onlineDisconnectRow.classList.add("hidden");
     hostInfo.classList.add("hidden");
     updatePlayerTags();
+    updateCenterPlayUI();
   }
 
   function setupConnection(connection, role) {
     conn = connection;
     onlineRole = role;
+    waitingForOpponent = false;
     btnOnline.classList.add("connected");
     btnOnline.textContent = role === "host" ? "🌐 P1 Host" : "🌐 P2 Guest";
     onlineDisconnectRow.classList.remove("hidden");
@@ -379,9 +392,11 @@
 
     peer = new Peer(peerId, PEER_CONFIG);
     peer.on("open", () => {
+      waitingForOpponent = true;
       hostRoomCodeEl.textContent = code;
       hostInfo.classList.remove("hidden");
-      setOnlineStatus(`Room ${code} ready! Waiting for Player 2 to join...`);
+      setOnlineStatus(`Waiting for opponent to join... (Room ${code})`);
+      updateCenterPlayUI();
     });
     peer.on("connection", (incomingConn) => {
       setupConnection(incomingConn, "host");
