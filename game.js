@@ -49,6 +49,9 @@
   const touchBrake = document.getElementById("touch-brake");
   const touchSprint = document.getElementById("touch-sprint");
   const touchJump = document.getElementById("touch-jump");
+  const centerPlayWrap = document.getElementById("center-play-wrap");
+  const btnCenterPlay = document.getElementById("btn-center-play");
+  const centerReadyStatus = document.getElementById("center-ready-status");
 
   const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
   if (isTouchDevice) {
@@ -184,11 +187,32 @@
     }
   }
 
+  function updateCenterPlayUI() {
+    if (state === "ready") {
+      centerPlayWrap.classList.remove("hidden");
+      if (onlineRole) {
+        const p1Ready = onlineRole === "host" ? localReady : remoteReady;
+        const p2Ready = onlineRole === "guest" ? localReady : remoteReady;
+        btnCenterPlay.textContent = localReady ? "⏳ WAITING FOR OPPONENT..." : "▶ PRESS TO PLAY";
+        btnCenterPlay.classList.toggle("waiting", localReady);
+        centerReadyStatus.classList.remove("hidden");
+        centerReadyStatus.textContent = `P1: ${p1Ready ? "✅ Ready" : "⏳ Waiting"}   |   P2: ${p2Ready ? "✅ Ready" : "⏳ Waiting"}`;
+      } else {
+        btnCenterPlay.textContent = "▶ PRESS TO PLAY";
+        btnCenterPlay.classList.remove("waiting");
+        centerReadyStatus.classList.add("hidden");
+      }
+    } else {
+      centerPlayWrap.classList.add("hidden");
+    }
+  }
+
   function startCountdown() {
     state = "countdown";
     countdownTimer = 3.0;
     lastCountdownStep = 4;
     goBannerTimer = 0;
+    updateCenterPlayUI();
     updatePlayButton();
   }
 
@@ -251,6 +275,7 @@
 
     overlayWin.classList.add("hidden");
     updatePlayerTags();
+    updateCenterPlayUI();
     if (autoStart) startCountdown();
     else updatePlayButton();
     updateHUD();
@@ -303,6 +328,7 @@
         initRace(data.seed, false);
       } else if (data.type === "ready") {
         remoteReady = true;
+        updateCenterPlayUI();
         if (localReady && state === "ready") {
           startCountdown();
         }
@@ -458,6 +484,7 @@
     if (!onlineRole || state !== "ready" || localReady) return;
     localReady = true;
     SoundFX.countdown(false);
+    updateCenterPlayUI();
     if (conn && conn.open) {
       conn.send({ type: "ready" });
     }
@@ -1340,28 +1367,6 @@
     ctx.fillStyle = "#1c2228";
     ctx.fillRect(0, 333, W, 6);
 
-    if (state === "ready") {
-      ctx.save();
-      ctx.fillStyle = "rgba(20, 26, 34, 0.84)";
-      roundRect(ctx, W / 2 - 310, 304, 620, 56, 28);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      ctx.font = "700 17px 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      if (onlineRole) {
-        const p1Ready = onlineRole === "host" ? localReady : remoteReady;
-        const p2Ready = onlineRole === "guest" ? localReady : remoteReady;
-        const p1Icon = p1Ready ? "✅ Ready" : "⏳ Waiting";
-        const p2Icon = p2Ready ? "✅ Ready" : "⏳ Waiting";
-        const actionText = localReady ? "Waiting for opponent..." : "Press ▶ Play to Ready Up!";
-        ctx.fillText(`${actionText}   (P1: ${p1Icon}  |  P2: ${p2Icon})`, W / 2, 332);
-      } else {
-        ctx.fillText("2-Minute Race! Press Play, W, ↑ or 🌐 Online!", W / 2, 332);
-      }
-      ctx.restore();
-    }
-
     // 3 - 2 - 1 - GO! Countdown Overlay
     if (state === "countdown" || goBannerTimer > 0) {
       const isGo = state !== "countdown";
@@ -1462,6 +1467,14 @@
       markOnlineReady();
     } else {
       togglePlayPause();
+    }
+  });
+
+  btnCenterPlay.addEventListener("click", () => {
+    if (onlineRole && state === "ready") {
+      markOnlineReady();
+    } else if (state === "ready") {
+      startCountdown();
     }
   });
 
