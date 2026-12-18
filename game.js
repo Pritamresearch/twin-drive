@@ -104,17 +104,27 @@
     win() {
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((n, i) => this.tone(n, n, 0.18, "triangle", 0.16, i * 0.09));
+    },
+    countdown(isGo = false) {
+      if (isGo) {
+        this.tone(880, 1046.5, 0.28, "triangle", 0.2);
+      } else {
+        this.tone(440, 440, 0.14, "sine", 0.18);
+      }
     }
   };
 
   // Race State
-  let state = "ready"; // 'ready' | 'playing' | 'paused' | 'won'
+  let state = "ready"; // 'ready' | 'countdown' | 'playing' | 'paused' | 'won'
   let botEnabled = false;
   let raceTime = 0;
   let elapsedAnim = 0;
   let tracks = [];
   let winnerIndex = -1;
   let currentSeed = Date.now();
+  let countdownTimer = 0;
+  let lastCountdownStep = 0;
+  let goBannerTimer = 0;
 
   // Online WebRTC State (PeerJS)
   let onlineRole = null; // null | 'host' | 'guest'
@@ -152,13 +162,24 @@
     }
   }
 
+  function startCountdown() {
+    state = "countdown";
+    countdownTimer = 3.0;
+    lastCountdownStep = 4;
+    goBannerTimer = 0;
+    updatePlayButton();
+  }
+
   function initRace(seed = Date.now(), autoStart = false) {
     currentSeed = seed;
     const course = window.generateRaceCourse(seed);
-    state = autoStart ? "playing" : "ready";
+    state = "ready";
     raceTime = 0;
     winnerIndex = -1;
     remoteTarget = null;
+    countdownTimer = 0;
+    lastCountdownStep = 0;
+    goBannerTimer = 0;
 
     tracks = course.tracks.map((t, trackIndex) => {
       const groundY = TRACK_GROUND_Y[trackIndex];
@@ -206,7 +227,8 @@
 
     overlayWin.classList.add("hidden");
     updatePlayerTags();
-    updatePlayButton();
+    if (autoStart) startCountdown();
+    else updatePlayButton();
     updateHUD();
   }
 
@@ -365,10 +387,30 @@
 
   function triggerJump(playerIdx) {
     if (state === "ready" && !onlineRole) {
-      state = "playing";
-      updatePlayButton();
+      startCountdown();
       return;
     }
+    if (state === "countdown") {
+      const step = Math.ceil(countdownTimer);
+      if (step !== lastCountdownStep && step >= 1 && step <= 3) {
+        lastCountdownStep = step;
+        SoundFX.countdown(false);
+      }
+      countdownTimer -= dt;
+      if (countdownTimer <= 0) {
+        countdownTimer = 0;
+        state = "playing";
+        goBannerTimer = 0.65;
+        SoundFX.countdown(true);
+        updatePlayButton();
+      }
+      return;
+    }
+
+    if (goBannerTimer > 0) {
+      goBannerTimer = Math.max(0, goBannerTimer - dt);
+    }
+
     if (state !== "playing") return;
 
     const tr = tracks[playerIdx];
@@ -391,7 +433,9 @@
 
   function togglePlayPause() {
     if (onlineRole) return; // Don't pause mid-online race
-    if (state === "ready" || state === "paused") {
+    if (state === "ready") {
+      startCountdown();
+    } else if (state === "paused") {
       state = "playing";
       updatePlayButton();
     } else if (state === "playing") {
@@ -635,6 +679,27 @@
         if (p.life <= 0) tr.particles.splice(i, 1);
       }
     });
+
+    if (state === "countdown") {
+      const step = Math.ceil(countdownTimer);
+      if (step !== lastCountdownStep && step >= 1 && step <= 3) {
+        lastCountdownStep = step;
+        SoundFX.countdown(false);
+      }
+      countdownTimer -= dt;
+      if (countdownTimer <= 0) {
+        countdownTimer = 0;
+        state = "playing";
+        goBannerTimer = 0.65;
+        SoundFX.countdown(true);
+        updatePlayButton();
+      }
+      return;
+    }
+
+    if (goBannerTimer > 0) {
+      goBannerTimer = Math.max(0, goBannerTimer - dt);
+    }
 
     if (state !== "playing") return;
 
@@ -1212,6 +1277,28 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("2-Minute Race! Press Play, W, ↑ or 🌐 Online!", W / 2, 332);
+      ctx.restore();
+    }
+
+    // 3 - 2 - 1 - GO! Countdown Overlay
+    if (state === "countdown" || goBannerTimer > 0) {
+      const isGo = state !== "countdown";
+      const label = isGo ? "GO!" : String(Math.max(1, Math.ceil(countdownTimer)));
+      const frac = isGo ? 1 - goBannerTimer / 0.65 : 1 - (countdownTimer % 1);
+      const scale = isGo ? 1 + frac * 0.35 : 1.35 - frac * 0.35;
+
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = isGo ? Math.max(0, goBannerTimer / 0.65) : 1;
+      ctx.font = "900 110px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = "#3d220e";
+      ctx.strokeText(label, 0, 0);
+      ctx.fillStyle = isGo ? "#52c41a" : "#ffd43b";
+      ctx.fillText(label, 0, 0);
       ctx.restore();
     }
   }
