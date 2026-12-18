@@ -139,6 +139,8 @@
   let currentRoomCode = "";
   let syncTimer = 0;
   let remoteTarget = null;
+  let localReady = false;
+  let remoteReady = false;
 
   const inputs = {
     p1Left: false,
@@ -200,6 +202,8 @@
     countdownTimer = 0;
     lastCountdownStep = 0;
     goBannerTimer = 0;
+    localReady = false;
+    remoteReady = false;
 
     tracks = course.tracks.map((t, trackIndex) => {
       const groundY = TRACK_GROUND_Y[trackIndex];
@@ -283,12 +287,12 @@
     onlineDisconnectRow.classList.remove("hidden");
 
     conn.on("open", () => {
-      setOnlineStatus("Connected! Starting race...");
+      setOnlineStatus("Connected! Waiting for both players to press Play...");
       overlayOnline.classList.add("hidden");
       if (role === "host") {
         const seed = Math.floor(Math.random() * 1e9);
         conn.send({ type: "start", seed });
-        initRace(seed, true);
+        initRace(seed, false);
       }
     });
 
@@ -296,7 +300,12 @@
       if (!data || typeof data !== "object") return;
       if (data.type === "start") {
         overlayOnline.classList.add("hidden");
-        initRace(data.seed, true);
+        initRace(data.seed, false);
+      } else if (data.type === "ready") {
+        remoteReady = true;
+        if (localReady && state === "ready") {
+          startCountdown();
+        }
       } else if (data.type === "sync") {
         remoteTarget = data;
       } else if (data.type === "win") {
@@ -306,7 +315,7 @@
       } else if (data.type === "rematch" && role === "host") {
         const seed = Math.floor(Math.random() * 1e9);
         conn.send({ type: "start", seed });
-        initRace(seed, true);
+        initRace(seed, false);
       }
     });
 
@@ -451,8 +460,23 @@
     }
   }
 
+  function markOnlineReady() {
+    if (!onlineRole || state !== "ready" || localReady) return;
+    localReady = true;
+    SoundFX.countdown(false);
+    if (conn && conn.open) {
+      conn.send({ type: "ready" });
+    }
+    if (remoteReady) {
+      startCountdown();
+    }
+  }
+
   function togglePlayPause() {
-    if (onlineRole) return; // Don't pause mid-online race
+    if (onlineRole) {
+      if (state === "ready") markOnlineReady();
+      return; // Don't pause mid-online race
+    }
     if (state === "ready") {
       startCountdown();
     } else if (state === "paused") {
@@ -1322,16 +1346,25 @@
     ctx.fillStyle = "#1c2228";
     ctx.fillRect(0, 333, W, 6);
 
-    if (state === "ready" && !onlineRole) {
+    if (state === "ready") {
       ctx.save();
-      ctx.fillStyle = "rgba(20, 26, 34, 0.8)";
-      roundRect(ctx, W / 2 - 295, 306, 590, 52, 26);
+      ctx.fillStyle = "rgba(20, 26, 34, 0.84)";
+      roundRect(ctx, W / 2 - 310, 304, 620, 56, 28);
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.font = "700 17px 'Segoe UI', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("2-Minute Race! Press Play, W, ↑ or 🌐 Online!", W / 2, 332);
+      if (onlineRole) {
+        const p1Ready = onlineRole === "host" ? localReady : remoteReady;
+        const p2Ready = onlineRole === "guest" ? localReady : remoteReady;
+        const p1Icon = p1Ready ? "✅ Ready" : "⏳ Waiting";
+        const p2Icon = p2Ready ? "✅ Ready" : "⏳ Waiting";
+        const actionText = localReady ? "Waiting for opponent..." : "Press ▶ Play to Ready Up!";
+        ctx.fillText(`${actionText}   (P1: ${p1Icon}  |  P2: ${p2Icon})`, W / 2, 332);
+      } else {
+        ctx.fillText("2-Minute Race! Press Play, W, ↑ or 🌐 Online!", W / 2, 332);
+      }
       ctx.restore();
     }
 
@@ -1424,7 +1457,7 @@
     if (onlineRole === "host" && conn && conn.open) {
       const seed = Math.floor(Math.random() * 1e9);
       conn.send({ type: "start", seed });
-      initRace(seed, true);
+      initRace(seed, false);
     } else if (!onlineRole) {
       initRace();
     }
@@ -1436,7 +1469,7 @@
     if (onlineRole === "host" && conn && conn.open) {
       const seed = Math.floor(Math.random() * 1e9);
       conn.send({ type: "start", seed });
-      initRace(seed, true);
+      initRace(seed, false);
     } else if (onlineRole === "guest" && conn && conn.open) {
       conn.send({ type: "rematch" });
       btnWinReplay.textContent = "Requested...";
